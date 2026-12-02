@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.playtest-out/
+*.log
+.DS_Store
+
+# Internal agent instructions, skills, and local dev tools
+AGENTS.md
+ROADMAP.md
+.agents/
+.pi/
+tools/
+docs/
+public/assets/generated/
