@@ -102,7 +102,7 @@ function buildDialogue(role: NpcRole, floorId: FloorId, prog: FloorProgression |
       choices: [
         { label: "Browse Goods (Open Shop)", action: "shop", accent: "#ffd26a" },
         {
-          label: "Ask about life in the Hollowcrypt",
+          label: "Ask about life beneath the Miasma",
           action: "pages",
           pages: [
             "\"Three generations of my family have lived under these vaulted stones. Archmage Aurelius raised this monument when the Miasma first rolled across the sky.\"",
@@ -160,7 +160,7 @@ function buildDialogue(role: NpcRole, floorId: FloorId, prog: FloorProgression |
       subtitle: "Host of the Amber Flagon Tavern",
       accent: "#ffb86b",
       intro: [
-        "\"Pull up a stool by the Amber Flagon, delver! A warm mug and a dry bunk are rare luxuries in the Hollowcrypt.\"",
+        "\"Pull up a stool by the Amber Flagon, delver! A warm mug and a dry bunk are rare luxuries down here in the depths.\"",
         "\"Rest here anytime between delves to recover your full Health and Mana, and if you smash any crypt supply crates out there, bring word back to me!\"",
       ],
       choices,
@@ -238,11 +238,107 @@ function buildDialogue(role: NpcRole, floorId: FloorId, prog: FloorProgression |
     };
   }
 
+  if (role === "ninja_hermit") {
+    const qChoice = buildQuestChoice(prog, "kage_scrolls");
+    const choices: DialogueChoice[] = [];
+    if (qChoice) choices.push(qChoice);
+    choices.push(
+      {
+        label: "Learn Secret Ninja Breathing (Restore Full HP & MP — 20g)",
+        action: "rest",
+        accent: "#4ee6ff",
+      },
+      {
+        label: "Ask what a ninja is doing inside an ancient crypt",
+        action: "pages",
+        pages: [
+          "\"I was sneaking past a goblin patrol, took one wrong turn at a torch sconce, and somehow ended up in the Ashen Vaults.\"",
+          "\"To make matters worse, I tripped over a barrel and dropped my prized Shadow Scrolls! Smash a few crates around here and grab them for me.\"",
+        ],
+      },
+      { label: "Stay hidden, Master Kage.", action: "close" }
+    );
+    return {
+      speaker: "Master Kage",
+      subtitle: "Lost Shadow of the Vaults · Floor 3",
+      accent: "#4ee6ff",
+      intro: [
+        "\"Shhh! Keep your voice down... I am totally invisible in this dim lantern light.\"",
+        "\"Alright, fine, you spotted me. Since you're already smashing crates around the Ashen Vaults, help a shinobi find his scrolls!\"",
+      ],
+      choices,
+    };
+  }
+
+  if (role === "cactus_bandit") {
+    const qChoice = buildQuestChoice(prog, "cactus_relics");
+    const choices: DialogueChoice[] = [];
+    if (qChoice) choices.push(qChoice);
+    choices.push(
+      {
+        label: "Sip Prickly Pear Tonic (Restore Full HP & MP — 25g)",
+        action: "rest",
+        accent: "#7ef06a",
+      },
+      {
+        label: "Ask how a sombrero cactus ended up underground",
+        action: "pages",
+        pages: [
+          "\"A bandit's treasure map promised an endless oasis under the mountain! Turns out it meant the Abyssal Ossuary.\"",
+          "\"Worst of all, those bone-heads down here ran off with my chili stash! Rough up five of them and I'll cut you in on the loot.\"",
+        ],
+      },
+      { label: "Watch the spines, amigo!", action: "close" }
+    );
+    return {
+      speaker: "Don Pinchos",
+      subtitle: "Spiky Treasure Hunter · Abyssal Ossuary",
+      accent: "#7ef06a",
+      intro: [
+        "\"Hola, amigo! Watch where you swing that steel — nobody hugs Don Pinchos twice!\"",
+        "\"Those undead ruffians stole my prize chili spices. Help me settle the score and I'll reward you with gold and proper gear.\"",
+      ],
+      choices,
+    };
+  }
+
+  if (role === "chicken_knight") {
+    const qChoice = buildQuestChoice(prog, "cluck_egg");
+    const choices: DialogueChoice[] = [];
+    if (qChoice) choices.push(qChoice);
+    choices.push(
+      {
+        label: "Eat Pep-Grain Ration (Restore Full HP & MP — 30g)",
+        action: "rest",
+        accent: "#ffe066",
+      },
+      {
+        label: "Ask why a chicken is at the gates of the Hollow Throne",
+        action: "pages",
+        pages: [
+          "\"Bok! Do not judge a knight by his feathers, traveler. I swore the Sacred Cluck Oath to vanquish Malakor!\"",
+          "\"I only paused because my Lucky Golden Egg rolled into a nearby barrel. Find it for me, and my blessing — plus a fine heirloom — is yours!\"",
+        ],
+      },
+      { label: "Fight with honor, Sir Clucksworth!", action: "close" }
+    );
+    return {
+      speaker: "Sir Clucksworth",
+      subtitle: "Champion of the Coop · Fifth Depth",
+      accent: "#ffe066",
+      intro: [
+        "\"Bawk! Stand tall, warrior! Beyond these halls waits Malakor, the Hollow Sovereign!\"",
+        "\"I would charge in myself, only... my Lucky Golden Egg fell into one of the barrels around here! Recover it and I'll reward you richly!\"",
+      ],
+      choices,
+    };
+  }
+
   // Archivist Lyra (Lore & Exploration Quest NPC)
   const floorIntro: Record<FloorId, string[]> = {
     1: [
       "\"Welcome to Lanternhearth, delver. I am Lyra, keeper of the Miasma Chronicle.\"",
-      "\"Above these stones, the surface is uninhabitable, drowned in toxic Miasma. Centuries ago, Archmage Aurelius sealed humanity inside this colossal Hollowcrypt.\"",
+      "\"Above these stones, the surface is uninhabitable, drowned in toxic Miasma. Centuries ago, Archmage Aurelius sealed humanity inside these subterranean vaults.\"",
       "\"Explore our town wings, the Amber Flagon Tavern to the west, Vaelen's Bazaar & Orin's Forge to the north, and Captain Thorne's Watch Gatehouse to the east!\"",
     ],
     2: [
@@ -254,11 +350,11 @@ function buildDialogue(role: NpcRole, floorId: FloorId, prog: FloorProgression |
       "\"Ignis, the Arcane Wyrm, claimed the descent chamber decades ago. Slay the Wyrm to open the path to Deepwatch Outpost on Floor 4!\"",
     ],
     4: [
-      "\"Welcome to Deepwatch Outpost, the deepest refuge humanity has ever carved inside the Hollowcrypt!\"",
+      "\"Welcome to Deepwatch Outpost, the deepest refuge humanity has ever carved into the uncharted depths!\"",
       "\"Just one floor below us lies the mythical Fifth Depth: The Hollow Throne. Gear up, temper your weapons, and clear the Abyssal Ossuary first!\"",
     ],
     5: [
-      "\"We have reached the uncharted bottom of the Hollowcrypt. No living soul has stood here since the Age of Miasma.\"",
+      "\"We have reached the uncharted bottom of the First Descent. No living soul has stood here since the Age of Miasma.\"",
       "\"Malakor, the Hollow Sovereign, feeds on the Miasma seeping through the deepest cracks. End him, and our subterranean refuge will endure!\"",
     ],
   };
@@ -271,7 +367,7 @@ function buildDialogue(role: NpcRole, floorId: FloorId, prog: FloorProgression |
       label: "Who was Archmage Aurelius?",
       action: "pages",
       pages: [
-        "\"Half history, half legend. When the Miasma blotted out the sun, Aurelius carved the five strata of the Hollowcrypt and sealed the upper vault against the poison.\"",
+        "\"Half history, half legend. When the Miasma blotted out the sun, Aurelius carved the five strata beneath Lanternhearth and sealed the upper vault against the poison.\"",
         "\"Some say he vanished into the Fifth Depth to bind whatever slept beneath the mountain. None ever saw him return.\"",
       ],
     },

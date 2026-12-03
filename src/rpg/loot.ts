@@ -50,18 +50,18 @@ export function resolveItemIcon(item: Pick<LootItem, "kind" | "name" | "icon">):
   if (item.kind === "gold") return "assets/ui/icon_gold.png";
   if (item.kind === "weapon") {
     if (n.includes("staff") || n.includes("scepter") || n.includes("wand") || n.includes("rod")) {
-      return "assets/ui/icon_staff.png";
+      return "assets/ui/icon_weapon_staff.png";
     }
     if (n.includes("crossbow") || n.includes("bow")) {
-      return "assets/ui/icon_crossbow.png";
+      return "assets/ui/icon_weapon_crossbow.png";
     }
     if (n.includes("axe") || n.includes("cleaver") || n.includes("cryptbreaker")) {
-      return "assets/ui/icon_war_axe.png";
+      return "assets/ui/icon_weapon_axe.png";
     }
     if (n.includes("knife") || n.includes("dagger") || n.includes("fang")) {
-      return "assets/ui/icon_dagger.png";
+      return "assets/ui/icon_weapon_dagger.png";
     }
-    return "assets/ui/icon_sword.png";
+    return "assets/ui/icon_weapon_sword.png";
   }
   if (item.kind === "armor") {
     if (n.includes("robe") || n.includes("mantle") || n.includes("garb") || n.includes("shroud")) {
@@ -72,7 +72,7 @@ export function resolveItemIcon(item: Pick<LootItem, "kind" | "name" | "icon">):
     }
     return "assets/ui/icon_armor.png";
   }
-  return "assets/ui/icon_sword.png";
+  return "assets/ui/icon_weapon_sword.png";
 }
 
 export function itemSellValue(item: LootItem): number {

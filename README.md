@@ -1,4 +1,4 @@
-# Hollowcrypt
+# Unsurveyed: The First Descent
 
 A single-player 3D stylized fantasy dungeon crawler built with Three.js, Rapier3D, TypeScript, and Vite.
 
@@ -20,7 +20,7 @@ A single-player 3D stylized fantasy dungeon crawler built with Three.js, Rapier3
 | `Space` | Jump / Advance dialogue |
 | `Tab` | Lock / cycle target (`Esc` to clear) |
 | `1` – `4` | Class skills |
-| `Q` | Use HP potion |
+| `Q` / `R` | Use HP / MP potion |
 | `E` | Interact (NPCs, chests, shrines, stairs) |
 | `C` / `I` / `K` / `M` | Character / Inventory / Skill Book / Map |
 | `T` | Channel Recall to return portal |

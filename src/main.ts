@@ -50,6 +50,7 @@ import {
   acceptQuest,
   recordKill,
   recordChambersExplored,
+  recordTownNpcSpoken,
   recordPropSmashed,
   claimQuest,
   isDescentReady,
@@ -174,6 +175,7 @@ interface FloorState {
   guardianDefeated: boolean;
   keyCollected: boolean;
   bossDefeated: boolean;
+  spokenTownNpcs: Set<string>;
   progression: FloorProgression;
 }
 
@@ -193,7 +195,7 @@ async function boot(): Promise<void> {
   loading.style.cssText =
     "position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#101222;color:#f0d9a8;font-family:system-ui,sans-serif;letter-spacing:0.2em;text-transform:uppercase;font-size:13px;z-index:95;";
   loading.innerHTML = `
-    <div>Hollowcrypt</div>
+    <div>Unsurveyed: The First Descent</div>
     <div class="load-sub" style="font-size:11px;color:#b7a98c;letter-spacing:0.14em;">Preloading crypt assets… 0%</div>
     <div style="width:240px;height:6px;background:#241c30;border-radius:4px;overflow:hidden;border:1px solid #5a4630;">
       <div class="load-bar" style="width:0%;height:100%;background:linear-gradient(90deg,#c79a4a,#ffe4a8);transition:width 0.12s ease;"></div>
@@ -351,6 +353,7 @@ async function boot(): Promise<void> {
   let exploredRooms = new Set<number>();
   let playerDied = false;
   let potionCd = 0;
+  let manaPotionCd = 0;
   const POTION_CD = 2.5;
   let comboStep = 0;
   let enemyIdCounter = 0;
@@ -747,8 +750,8 @@ async function boot(): Promise<void> {
 
   function scaledArchetype(kind: EnemyKind, theme: FloorTheme, elite = false) {
     const base = ENEMY_ARCHETYPES[kind];
-    const multHp = theme.hpMult * (elite ? 3.2 : 1.0);
-    const multDmg = theme.dmgMult * 1.5 * (elite ? 1.45 : 1.0);
+    const multHp = theme.hpMult * 1.55 * (elite ? 3.2 : 1.0);
+    const multDmg = theme.dmgMult * 2.15 * (elite ? 1.45 : 1.0);
     return {
       ...base,
       label: elite ? `Guardian - ${base.label}` : base.label,
@@ -769,21 +772,30 @@ async function boot(): Promise<void> {
 
   async function spawnEnemiesForFloor(fs: FloorState): Promise<void> {
     const theme = fs.theme;
-    // Keep any mid-floor Hermit NPC chamber (e.g. Elder Mycelius on Floor 2) peaceful!
-    const elderNpc = fs.npcs.find((n) => n.spec.role === "mushroom_elder");
-    const elderRoom = elderNpc
-      ? fs.plan.rooms.find((r) => {
-          const minX = (r.x - fs.plan.gridW / 2) * 4;
-          const maxX = (r.x + r.w - fs.plan.gridW / 2) * 4;
-          const minZ = (r.z - fs.plan.gridH / 2) * 4;
-          const maxZ = (r.z + r.h - fs.plan.gridH / 2) * 4;
-          return elderNpc.pos.x >= minX && elderNpc.pos.x <= maxX && elderNpc.pos.z >= minZ && elderNpc.pos.z <= maxZ;
-        })
-      : null;
+    // Keep any peaceful mid-floor NPC chambers (Elder Mycelius F2, Don Pinchos F4) free of monsters!
+    const hermitRoles = new Set(["mushroom_elder", "cactus_bandit"]);
+    const peacefulRoomIds = new Set<number>();
+    for (const n of fs.npcs) {
+      if (!hermitRoles.has(n.spec.role)) continue;
+      const found = fs.plan.rooms.find((r) => {
+        const minX = (r.x - fs.plan.gridW / 2) * 4;
+        const maxX = (r.x + r.w - fs.plan.gridW / 2) * 4;
+        const minZ = (r.z - fs.plan.gridH / 2) * 4;
+        const maxZ = (r.z + r.h - fs.plan.gridH / 2) * 4;
+        return n.pos.x >= minX && n.pos.x <= maxX && n.pos.z >= minZ && n.pos.z <= maxZ;
+      });
+      if (found) peacefulRoomIds.add(found.id);
+    }
 
-    const combatRooms = fs.plan.rooms.filter(
-      (r) => (r.type === "combat" || r.type === "treasure") && r.id !== elderRoom?.id
-    );
+    const combatRooms = fs.plan.rooms
+      .filter((r) => (r.type === "combat" || r.type === "treasure") && !peacefulRoomIds.has(r.id))
+      .sort((a, b) => {
+        const ac = tileToWorld(fs.plan, a.x + a.w / 2, a.z + a.h / 2);
+        const bc = tileToWorld(fs.plan, b.x + b.w / 2, b.z + b.h / 2);
+        const da = Math.hypot(ac.x - fs.dungeon.spawnPos.x, ac.z - fs.dungeon.spawnPos.z);
+        const db = Math.hypot(bc.x - fs.dungeon.spawnPos.x, bc.z - fs.dungeon.spawnPos.z);
+        return da - db;
+      });
     const guardianRoom =
       theme.bossKind === "none" && combatRooms.length > 0
         ? combatRooms[combatRooms.length - 1]
@@ -794,7 +806,7 @@ async function boot(): Promise<void> {
         : combatRooms[0] ?? null;
 
     for (const room of fs.plan.rooms) {
-      if (isTownRoom(room.type) || room.type === "stairs" || room.id === elderRoom?.id) continue;
+      if (isTownRoom(room.type) || room.type === "stairs" || peacefulRoomIds.has(room.id)) continue;
 
       if (guardianRoom && room.id === guardianRoom.id) {
         const guardianKind = GUARDIAN_KIND[fs.floorId];
@@ -888,6 +900,20 @@ async function boot(): Promise<void> {
       const orin = await SanctuaryNpc.create("blacksmith", scene, root, { x: mkt.maxX - 3.8, z: mkt.minZ + 5.6 });
       const thorne = await SanctuaryNpc.create("guard", scene, root, { x: bar.cx, z: bar.cz });
       npcs.push(lyra, bram, vaelen, orin, thorne);
+      if (floorId === 4) {
+        const midRooms = plan.rooms.filter((r) => !isTownRoom(r.type) && r.type !== "stairs");
+        const chosen =
+          midRooms.find((r) => r.type === "treasure") ??
+          midRooms[Math.floor(midRooms.length / 2)];
+        if (chosen) {
+          const rm = roomWorld(chosen);
+          const pinchos = await SanctuaryNpc.create("cactus_bandit", scene, root, {
+            x: rm.cx - 3.2,
+            z: rm.cz - 0.8,
+          });
+          npcs.push(pinchos);
+        }
+      }
       for (const r of plan.rooms) {
         if (isTownRoom(r.type)) exploredRooms.add(r.id);
       }
@@ -896,13 +922,8 @@ async function boot(): Promise<void> {
         x: dungeon.spawnPos.x - 2.9,
         z: dungeon.spawnPos.z - 2.3,
       });
-      const loreNpc = await SanctuaryNpc.create("lore", scene, root, {
-        x: dungeon.spawnPos.x + 2.9,
-        z: dungeon.spawnPos.z - 2.3,
-      });
-      npcs.push(merchant, loreNpc);
+      npcs.push(merchant);
 
-      // Floor 2 (Bone Catacombs — no town): place Elder Mycelius in a middle chamber!
       if (floorId === 2) {
         const midRooms = plan.rooms.filter((r) => r.type !== "start" && r.type !== "stairs");
         const chosen =
@@ -917,6 +938,18 @@ async function boot(): Promise<void> {
           });
           npcs.push(elder);
         }
+      } else if (floorId === 3) {
+        const kage = await SanctuaryNpc.create("ninja_hermit", scene, root, {
+          x: dungeon.spawnPos.x + 2.9,
+          z: dungeon.spawnPos.z - 2.3,
+        });
+        npcs.push(kage);
+      } else if (floorId === 5) {
+        const cluck = await SanctuaryNpc.create("chicken_knight", scene, root, {
+          x: dungeon.spawnPos.x + 2.9,
+          z: dungeon.spawnPos.z - 2.3,
+        });
+        npcs.push(cluck);
       }
 
       exploredRooms.add(startRoom.id);
@@ -958,6 +991,7 @@ async function boot(): Promise<void> {
       guardianDefeated: false,
       keyCollected: alreadyCleared,
       bossDefeated: false,
+      spokenTownNpcs: new Set(),
       progression,
     };
     floorState = fs;
@@ -1105,6 +1139,8 @@ async function boot(): Promise<void> {
     runStartTime = performance.now();
     victoryTriggered = false;
     playerDied = false;
+    potionCd = 0;
+    manaPotionCd = 0;
     lootEntities = [];
 
     combat = new PlayerCombat();
@@ -2181,6 +2217,26 @@ async function boot(): Promise<void> {
     refreshPanels();
   }
 
+  function doManaPotion(): void {
+    if (!combat || !player || !inventory || manaPotionCd > 0 || playerDied) return;
+    if (inventory.potionsMp <= 0) {
+      floats.spawn(player.pos, "NO MANA POTIONS", "player");
+      return;
+    }
+    if (combat.mp >= combat.maxMp) {
+      floats.spawn(player.pos, "MP FULL", "player");
+      return;
+    }
+    inventory.usePotion("potion_mp");
+    manaPotionCd = POTION_CD;
+    const restored = Math.min(combat.maxMp - combat.mp, Math.round(combat.maxMp * 0.5));
+    combat.mp += restored;
+    floats.spawn(player.pos, `+${Math.round(restored)} MP`, "bolt");
+    healSpark.fire(player.pos.x, 0.75, player.pos.z);
+    sfx.play("heal");
+    refreshPanels();
+  }
+
   // ---- Props, NPCs & Loot interaction ----
   function nearestNpc(maxDist: number): SanctuaryNpc | null {
     if (!floorState || !player) return null;
@@ -2215,12 +2271,14 @@ async function boot(): Promise<void> {
     }
     prop.mesh.parent?.remove(prop.mesh);
     openLootSource(prop.kind === "crate" ? "crate" : "barrel", prop.pos.x, prop.pos.z);
+    let foundQuestItem: string | undefined;
     if (floorState) {
-      recordPropSmashed(floorState.progression);
+      const res = recordPropSmashed(floorState.progression);
+      foundQuestItem = res.foundItem;
       questTracker.update(floorState.progression, floorState.bossDefeated);
     }
-    floats.spawn(new THREE.Vector3(prop.pos.x, 0.8, prop.pos.z), "SMASH!", "melee");
-    sfx.play("rattle");
+    floats.spawn(new THREE.Vector3(prop.pos.x, 0.8, prop.pos.z), foundQuestItem ? `FOUND ${foundQuestItem}!` : "SMASH!", foundQuestItem ? "info" : "melee");
+    sfx.play(foundQuestItem ? "heal" : "rattle");
   }
 
   function openChest(prop: PropRef): void {
@@ -2282,6 +2340,17 @@ async function boot(): Promise<void> {
     // 1. Friendly Sanctuary NPCs (yield to an adjacent Shrine/Chest if player is closer to it)
     if (npc && npcDist <= propDist) {
       sfx.play("ui");
+      if (
+        floorState.floorId === 1 &&
+        (npc.spec.role === "merchant" ||
+          npc.spec.role === "blacksmith" ||
+          npc.spec.role === "guard" ||
+          npc.spec.role === "innkeeper")
+      ) {
+        floorState.spokenTownNpcs.add(npc.spec.role);
+        recordTownNpcSpoken(floorState.progression, floorState.spokenTownNpcs.size);
+        questTracker.update(floorState.progression, floorState.bossDefeated);
+      }
       npcModal.openDialogue(npc.spec.role, floorState.floorId);
       return;
     }
@@ -2496,6 +2565,7 @@ async function boot(): Promise<void> {
       case "Digit3": doSkill2(); break;
       case "Digit4": doSkill3(); break;
       case "KeyQ": doPotion(); break;
+      case "KeyR": doManaPotion(); break;
       case "KeyT": if (!e.repeat) recallToSanctuary(); break;
       case "KeyF": case "KeyE": interact(); break;
       case "KeyC": panels.toggle("character"); refreshPanels(); sfx.play("ui"); break;
@@ -2829,6 +2899,7 @@ async function boot(): Promise<void> {
           }
         }
         potionCd = Math.max(0, potionCd - rawDt);
+        manaPotionCd = Math.max(0, manaPotionCd - rawDt);
         combat.update(dt);
         player.update(dt, input, followCamera.yawRad, combat.swiftnessT > 0 ? 1.45 : 1);
       }
@@ -3084,6 +3155,9 @@ async function boot(): Promise<void> {
           innkeeper: `Rest & Quests - ${npc.spec.name}`,
           lore: `Speak with ${npc.spec.name}`,
           mushroom_elder: `Commune with ${npc.spec.name} (Hermit Quest)`,
+          ninja_hermit: `Speak with ${npc.spec.name} (Ninja Quest)`,
+          cactus_bandit: `Speak with ${npc.spec.name} (Bandit Quest)`,
+          chicken_knight: `Speak with ${npc.spec.name} (Hero Quest)`,
         };
         promptEl.textContent = `[F] ${roleAction[npc.spec.role]}`;
       } else if (portalDist < 2.6) {
@@ -3164,6 +3238,7 @@ async function boot(): Promise<void> {
         { id: "heal", name: cs.heal.name, key: cs.heal.key, icon: cs.heal.icon, cd: combat.cooldowns.heal, cdMax: cs.heal.cooldown, cost: cs.heal.mpCost, lockedLevel: combat.level < cs.heal.unlockLevel ? cs.heal.unlockLevel : undefined },
         { id: "dodge", name: dodgeDef.name, key: dodgeDef.key, icon: dodgeDef.icon, cd: combat.cooldowns.dodge, cdMax: dodgeDef.cooldown, cost: 0 },
         { id: "potion", name: "Potion", key: "Q", icon: "assets/ui/icon_potion.png", cd: potionCd, cdMax: POTION_CD, cost: 0, count: inventory.potionsHp },
+        { id: "mana_potion", name: "Mana Potion", key: "R", icon: "assets/ui/icon_mana.png", cd: manaPotionCd, cdMax: POTION_CD, cost: 0, count: inventory.potionsMp },
       ]);
 
       if (panels.openPanels().length > 0) {
@@ -3182,7 +3257,7 @@ boot().catch((err) => {
   const div = document.createElement("pre");
   div.style.cssText =
     "position:fixed;inset:0;padding:24px;color:#ffb0a0;background:#1a1014;font-size:13px;overflow:auto;white-space:pre-wrap;z-index:99;";
-  div.textContent = `Hollowcrypt failed to boot:\n\n${err?.stack ?? err}`;
+  div.textContent = `Unsurveyed failed to boot:\n\n${err?.stack ?? err}`;
   root.appendChild(div);
   console.error(err);
 });

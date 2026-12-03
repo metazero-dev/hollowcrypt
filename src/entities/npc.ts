@@ -2,7 +2,16 @@
 import * as THREE from "three";
 import { loadGLTF, cloneActor, pruneWeaponSlots } from "../assets/loader";
 
-export type NpcRole = "merchant" | "blacksmith" | "lore" | "guard" | "innkeeper" | "mushroom_elder";
+export type NpcRole =
+  | "merchant"
+  | "blacksmith"
+  | "lore"
+  | "guard"
+  | "innkeeper"
+  | "mushroom_elder"
+  | "ninja_hermit"
+  | "cactus_bandit"
+  | "chicken_knight";
 
 export interface NpcSpec {
   id: string;
@@ -76,6 +85,36 @@ export const NPC_SPECS: Record<NpcRole, NpcSpec> = {
     keep: {},
     glowColor: 0xb04aff,
   },
+  ninja_hermit: {
+    id: "kage",
+    name: "Master Kage",
+    title: "Lost Shadow of the Vaults",
+    role: "ninja_hermit",
+    badge: "Ninja · Quest",
+    url: "assets/quaternius/monsters/Big/glTF/Ninja.gltf",
+    keep: {},
+    glowColor: 0x4ee6ff,
+  },
+  cactus_bandit: {
+    id: "pinchos",
+    name: "Don Pinchos",
+    title: "Spiky Treasure Hunter",
+    role: "cactus_bandit",
+    badge: "Bandit · Quest",
+    url: "assets/quaternius/monsters/Big/glTF/Cactoro.gltf",
+    keep: {},
+    glowColor: 0x7ef06a,
+  },
+  chicken_knight: {
+    id: "clucksworth",
+    name: "Sir Clucksworth",
+    title: "Champion of the Coop",
+    role: "chicken_knight",
+    badge: "Hero · Quest",
+    url: "assets/quaternius/monsters/Blob/glTF/Chicken.gltf",
+    keep: {},
+    glowColor: 0xffe066,
+  },
 };
 
 export class SanctuaryNpc {
@@ -130,7 +169,12 @@ export class SanctuaryNpc {
 
     const box = new THREE.Box3().setFromObject(root);
     const height = Math.max(0.1, box.max.y - box.min.y);
-    const targetH = role === "mushroom_elder" ? 1.45 : 1.52;
+    const targetH =
+      role === "chicken_knight"
+        ? 1.05
+        : role === "mushroom_elder" || role === "ninja_hermit" || role === "cactus_bandit"
+          ? 1.45
+          : 1.52;
     const scale = targetH / height;
     root.scale.setScalar(scale);
     root.position.y = -box.min.y * scale;

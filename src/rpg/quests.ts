@@ -1,12 +1,19 @@
-// RPG Quest & Bounty system for Hollowcrypt (pure logic - unit tested).
+// RPG Quest & Bounty system for Unsurveyed: The First Descent (pure logic - unit tested).
 import type { FloorId } from "../dungeon/floors";
 
-export type QuestId = "bounty_elite" | "lyra_explore" | "bram_supplies" | "elder_spores";
+export type QuestId =
+  | "bounty_elite"
+  | "lyra_explore"
+  | "bram_supplies"
+  | "elder_spores"
+  | "kage_scrolls"
+  | "cactus_relics"
+  | "cluck_egg";
 export type QuestStatus = "available" | "active" | "completed" | "claimed";
 
 export interface QuestDef {
   id: QuestId;
-  giver: "guard" | "lore" | "innkeeper" | "mushroom_elder";
+  giver: "guard" | "lore" | "innkeeper" | "mushroom_elder" | "ninja_hermit" | "cactus_bandit" | "chicken_knight";
   title: string;
   description: string;
   targetName?: string;
@@ -61,17 +68,29 @@ export function createFloorProgression(floorId: FloorId, bossFloor: boolean): Fl
         rewardXp: 130 + floorId * 85,
         rewardGear: true,
       },
-      lyra_explore: {
-        id: "lyra_explore",
-        giver: "lore",
-        title: `Chart Floor ${floorId}`,
-        description: `Explore ${exploreGoal} crypt chambers on Floor ${floorId} to map the weakening Seal.`,
-        goal: exploreGoal,
-        progress: 0,
-        status: "available",
-        rewardGold: 70 + floorId * 35,
-        rewardXp: 100 + floorId * 60,
-      },
+      lyra_explore: floorId === 1
+        ? {
+            id: "lyra_explore",
+            giver: "lore",
+            title: "Meet Lanternhearth",
+            description: "Speak with the 4 townsfolk of Lanternhearth (Vaelen, Orin, Captain Thorne, and Innkeeper Bram).",
+            goal: 4,
+            progress: 0,
+            status: "available",
+            rewardGold: 70 + floorId * 35,
+            rewardXp: 100 + floorId * 60,
+          }
+        : {
+            id: "lyra_explore",
+            giver: "lore",
+            title: `Chart Floor ${floorId}`,
+            description: `Explore ${exploreGoal} crypt chambers on Floor ${floorId} to map the weakening Seal.`,
+            goal: exploreGoal,
+            progress: 0,
+            status: "available",
+            rewardGold: 70 + floorId * 35,
+            rewardXp: 100 + floorId * 60,
+          },
       bram_supplies: {
         id: "bram_supplies",
         giver: "innkeeper",
@@ -96,6 +115,48 @@ export function createFloorProgression(floorId: FloorId, bossFloor: boolean): Fl
         rewardGold: 220,
         rewardXp: 340,
         rewardPotions: 2,
+        rewardGear: true,
+      },
+      kage_scrolls: {
+        id: "kage_scrolls",
+        giver: "ninja_hermit",
+        title: "Lost Shadow Scrolls",
+        description:
+          "Smash 3 barrels or crates on Floor 3 to recover Master Kage's lost Shadow Scrolls.",
+        goal: 3,
+        progress: 0,
+        status: "available",
+        rewardGold: 260,
+        rewardXp: 420,
+        rewardPotions: 2,
+        rewardGear: true,
+      },
+      cactus_relics: {
+        id: "cactus_relics",
+        giver: "cactus_bandit",
+        title: "Don Pinchos's Stolen Stash",
+        description:
+          "Slay 5 monsters in the Abyssal Ossuary to recover Don Pinchos's stolen desert spices.",
+        goal: 5,
+        progress: 0,
+        status: "available",
+        rewardGold: 340,
+        rewardXp: 520,
+        rewardPotions: 2,
+        rewardGear: true,
+      },
+      cluck_egg: {
+        id: "cluck_egg",
+        giver: "chicken_knight",
+        title: "The Lucky Golden Egg",
+        description:
+          "Smash 2 barrels or crates on Floor 5 to recover Sir Clucksworth's lucky egg before facing Malakor.",
+        goal: 2,
+        progress: 0,
+        status: "available",
+        rewardGold: 400,
+        rewardXp: 600,
+        rewardPotions: 3,
         rewardGear: true,
       },
     },
@@ -126,9 +187,17 @@ export function recordKill(prog: FloorProgression, isBountyTarget = false, isGua
       eq.status = "completed";
     }
   }
+  if (prog.floorId === 4) {
+    const cq = prog.quests.cactus_relics;
+    cq.progress = Math.min(cq.goal, cq.progress + 1);
+    if (cq.status === "active" && cq.progress >= cq.goal) {
+      cq.status = "completed";
+    }
+  }
 }
 
 export function recordChambersExplored(prog: FloorProgression, dungeonChambersCount: number): void {
+  if (prog.floorId === 1) return;
   const q = prog.quests.lyra_explore;
   q.progress = Math.min(q.goal, Math.max(q.progress, dungeonChambersCount));
   if (q.status === "active" && q.progress >= q.goal) {
@@ -136,12 +205,40 @@ export function recordChambersExplored(prog: FloorProgression, dungeonChambersCo
   }
 }
 
-export function recordPropSmashed(prog: FloorProgression): void {
+export function recordTownNpcSpoken(prog: FloorProgression, spokenCount: number): void {
+  if (prog.floorId !== 1) return;
+  const q = prog.quests.lyra_explore;
+  q.progress = Math.min(q.goal, Math.max(q.progress, spokenCount));
+  if (q.status === "active" && q.progress >= q.goal) {
+    q.status = "completed";
+  }
+}
+
+export function recordPropSmashed(prog: FloorProgression): { foundItem?: string } {
   const q = prog.quests.bram_supplies;
   q.progress = Math.min(q.goal, q.progress + 1);
   if (q.status === "active" && q.progress >= q.goal) {
     q.status = "completed";
   }
+  if (prog.floorId === 3) {
+    const kq = prog.quests.kage_scrolls;
+    const prev = kq.progress;
+    kq.progress = Math.min(kq.goal, kq.progress + 1);
+    if (kq.status === "active" && kq.progress >= kq.goal) {
+      kq.status = "completed";
+    }
+    if (kq.progress > prev) return { foundItem: "SHADOW SCROLL" };
+  }
+  if (prog.floorId === 5) {
+    const clq = prog.quests.cluck_egg;
+    const prev = clq.progress;
+    clq.progress = Math.min(clq.goal, clq.progress + 1);
+    if (clq.status === "active" && clq.progress >= clq.goal) {
+      clq.status = "completed";
+    }
+    if (clq.progress > prev) return { foundItem: "LUCKY EGG" };
+  }
+  return {};
 }
 
 export function claimQuest(prog: FloorProgression, id: QuestId): QuestDef | null {

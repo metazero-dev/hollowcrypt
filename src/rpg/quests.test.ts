@@ -4,6 +4,7 @@ import {
   acceptQuest,
   recordKill,
   recordChambersExplored,
+  recordTownNpcSpoken,
   recordPropSmashed,
   claimQuest,
   isDescentReady,
@@ -38,8 +39,19 @@ describe("quests & floor progression", () => {
   });
 
   test("retroactive progress completes quest immediately upon accept", () => {
-    const p = createFloorProgression(1, false);
+    const p = createFloorProgression(2, false);
     recordChambersExplored(p, 6);
+    acceptQuest(p, "lyra_explore");
+    expect(p.quests.lyra_explore.status).toBe("completed");
+  });
+
+  test("floor 1 lyra quest tracks speaking to the 4 townsfolk", () => {
+    const p = createFloorProgression(1, false);
+    expect(p.quests.lyra_explore.title).toBe("Meet Lanternhearth");
+    expect(p.quests.lyra_explore.goal).toBe(4);
+    recordChambersExplored(p, 6);
+    expect(p.quests.lyra_explore.progress).toBe(0);
+    recordTownNpcSpoken(p, 4);
     acceptQuest(p, "lyra_explore");
     expect(p.quests.lyra_explore.status).toBe("completed");
   });
@@ -62,5 +74,25 @@ describe("quests & floor progression", () => {
     expect(claimed?.rewardGear).toBe(true);
     expect(claimed?.rewardPotions).toBe(2);
     expect(claimed?.rewardGold).toBeGreaterThanOrEqual(200);
+  });
+
+  test("quirky floor 3, 4, and 5 NPC quests progress from barrels and kills", () => {
+    const p3 = createFloorProgression(3, true);
+    acceptQuest(p3, "kage_scrolls");
+    expect(recordPropSmashed(p3).foundItem).toBe("SHADOW SCROLL");
+    recordPropSmashed(p3);
+    recordPropSmashed(p3);
+    expect(p3.quests.kage_scrolls.status).toBe("completed");
+
+    const p4 = createFloorProgression(4, false);
+    acceptQuest(p4, "cactus_relics");
+    for (let i = 0; i < 5; i++) recordKill(p4, false, false);
+    expect(p4.quests.cactus_relics.status).toBe("completed");
+
+    const p5 = createFloorProgression(5, true);
+    acceptQuest(p5, "cluck_egg");
+    expect(recordPropSmashed(p5).foundItem).toBe("LUCKY EGG");
+    recordPropSmashed(p5);
+    expect(p5.quests.cluck_egg.status).toBe("completed");
   });
 });

@@ -11,9 +11,11 @@ import {
   itemTooltip,
   gearStatsFor,
   upgradeGearItem,
+  resolveItemIcon,
   resetLootIds,
   RARITY_ORDER,
 } from "./loot";
+import { CLASSES } from "./classes";
 
 const low = () => 0.01;
 const high = () => 0.99;
@@ -89,5 +91,23 @@ describe("loot", () => {
     const t = itemTooltip(w);
     expect(t).toContain(w.name);
     expect(t).toContain("STR");
+  });
+
+  test("weapon item icons are dedicated and distinct from class Skill 1 icons", () => {
+    const cases: [string, string][] = [
+      ["Knight's Sword", "assets/ui/icon_weapon_sword.png"],
+      ["Arcane Staff", "assets/ui/icon_weapon_staff.png"],
+      ["Hunter's Crossbow", "assets/ui/icon_weapon_crossbow.png"],
+      ["Crypt Knife", "assets/ui/icon_weapon_dagger.png"],
+      ["War Axe", "assets/ui/icon_weapon_axe.png"],
+    ];
+    const skill1Icons = new Set(
+      CLASSES.flatMap((cls) => cls.skillBook.melee.map((s) => s.icon)),
+    );
+    for (const [name, expectedIcon] of cases) {
+      const resolved = resolveItemIcon({ kind: "weapon", name });
+      expect(resolved).toBe(expectedIcon);
+      expect(skill1Icons.has(resolved)).toBe(false);
+    }
   });
 });

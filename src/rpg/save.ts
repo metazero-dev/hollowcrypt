@@ -4,7 +4,8 @@ import type { FloorId } from "../dungeon/floors";
 import type { Stats } from "./stats";
 import type { LootItem } from "./loot";
 
-const SAVE_KEY = "hollowcrypt_save_v1";
+const SAVE_KEY = "unsurveyed_save_v1";
+const LEGACY_SAVE_KEY = "hollowcrypt_save_v1";
 
 export interface SavedRun {
   version: 1;
@@ -46,7 +47,7 @@ export function saveRun(data: SavedRun): boolean {
 
 export function loadRun(): SavedRun | null {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as SavedRun;
     if (parsed?.version !== 1 || !parsed.classId || !parsed.floorId) return null;
@@ -63,6 +64,7 @@ export function hasSavedRun(): boolean {
 export function clearSavedRun(): void {
   try {
     localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(LEGACY_SAVE_KEY);
   } catch {
     // ignore
   }

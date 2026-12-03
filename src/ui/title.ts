@@ -34,7 +34,7 @@ function ensureStyle(): void {
     .hc-title-bg img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0.42; filter:saturate(0.9) brightness(0.85); }
     .hc-title-inner { position:relative; z-index:2; text-align:center; padding:12px 20px; max-width:960px; width:100%; box-sizing:border-box; }
     .hc-title { font-size:clamp(26px,4.5vw,52px); letter-spacing:0.26em; text-transform:uppercase; color:#f0d9a8; text-shadow:0 0 24px rgba(255,176,96,0.35), 0 4px 18px #000; margin:0 0 2px 0; font-weight:800; }
-    .hc-subtitle { font-size:11px; letter-spacing:0.28em; text-transform:uppercase; color:#b7a98c; margin:0 0 14px 0; }
+    .hc-chapter { font-size:13px; letter-spacing:0.34em; text-transform:uppercase; color:#e6b86a; margin:0 0 16px 0; font-weight:700; text-shadow:0 2px 10px rgba(0,0,0,0.85); }
     .hc-class-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:0 auto 12px auto; max-width:920px; }
     .hc-class-card { pointer-events:auto; cursor:pointer; background:rgba(18,12,22,0.92); border:1px solid #3a2c40; border-radius:10px; padding:10px 10px 11px 10px; text-align:center; transition:all 0.18s ease; display:flex; flex-direction:column; align-items:center; gap:5px; }
     .hc-class-card:hover { border-color:#c79a4a; background:rgba(34,22,30,0.96); transform:translateY(-4px); box-shadow:0 12px 30px rgba(0,0,0,0.5), 0 0 18px rgba(255,176,96,0.15); }
@@ -111,10 +111,10 @@ export function createTitleScreen(parent: HTMLElement, actions: TitleActions): T
   inner.className = "hc-title-inner";
   const h1 = document.createElement("h1");
   h1.className = "hc-title";
-  h1.textContent = "Hollowcrypt";
-  const sub = document.createElement("p");
-  sub.className = "hc-subtitle";
-  sub.textContent = "The surface fell to the Miasma - humanity endures inside the Hollowcrypt";
+  h1.textContent = "Unsurveyed";
+  const chapter = document.createElement("div");
+  chapter.className = "hc-chapter";
+  chapter.textContent = "The First Descent";
   const continueBtn = document.createElement("button");
   continueBtn.className = "hc-btn hc-hidden";
   continueBtn.style.cssText = "margin-bottom:12px;border-color:#5ef2c8;color:#c9fff0;";
@@ -146,7 +146,7 @@ export function createTitleScreen(parent: HTMLElement, actions: TitleActions): T
   foot.className = "hc-foot";
   foot.textContent = "Click a class to begin · Five floors await";
   inner.appendChild(h1);
-  inner.appendChild(sub);
+  inner.appendChild(chapter);
   inner.appendChild(continueBtn);
   inner.appendChild(grid);
   inner.appendChild(foot);
@@ -190,7 +190,7 @@ export function createTitleScreen(parent: HTMLElement, actions: TitleActions): T
   victory.className = "hc-overlay hc-over hc-hidden";
   victory.innerHTML = `
     <div class="hc-over-title victory">The Deep Seal Holds</div>
-    <div class="hc-over-sub">You conquered the uncharted depths - Lanternhearth and the Hollowcrypt endure!</div>
+    <div class="hc-over-sub">You conquered the uncharted depths — Lanternhearth endures!</div>
     <div class="hc-stats">
       <div class="hc-stat"><div class="hc-stat-num" data-stat="floors">0</div><div class="hc-stat-label">Floors Cleared</div></div>
       <div class="hc-stat"><div class="hc-stat-num" data-stat="kills">0</div><div class="hc-stat-label">Enemies Slain</div></div>

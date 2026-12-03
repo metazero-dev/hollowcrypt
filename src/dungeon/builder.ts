@@ -123,7 +123,6 @@ export async function buildDungeon(
     barrelGltf,
     cratesGltf,
     bannerGltf,
-    tableGltf,
     chestGoldGltf,
     chestGltf,
     shelfGltf,
@@ -158,7 +157,6 @@ export async function buildDungeon(
     loadGLTF("assets/kaykit/dungeon/barrel_large_decorated.gltf.glb"),
     loadGLTF("assets/kaykit/dungeon/crates_stacked.gltf.glb"),
     loadGLTF(bannerUrl),
-    loadGLTF("assets/kaykit/dungeon/table_medium_decorated_A.gltf.glb"),
     loadGLTF("assets/kaykit/dungeon/chest_gold.glb"),
     loadGLTF("assets/kaykit/dungeon/chest.glb"),
     loadGLTF("assets/kaykit/dungeon/shelf_small_candles.gltf.glb"),
@@ -202,7 +200,6 @@ export async function buildDungeon(
   const barrelSrc = findMesh(barrelGltf.scene)!;
   const cratesSrc = findMesh(cratesGltf.scene)!;
   const bannerSrc = findMesh(bannerGltf.scene)!;
-  const tableSrc = tableGltf.scene;
   const chestGoldSrc = chestGoldGltf.scene;
   const chestSrc = chestGltf.scene;
   const shelfSrc = shelfGltf.scene;
@@ -444,10 +441,29 @@ export async function buildDungeon(
     props.push({ kind: "chest", pos: new THREE.Vector3(x, 0, z), mesh: chest, colliderIndex: -1, gold, used: false });
   };
   const tableAt = (x: number, z: number, rotY: number) => {
-    const table = cloneScene(tableSrc);
+    const table = cloneScene(tableMediumEmptySrc);
     table.name = "prop_table";
     table.position.set(x, 0, z);
     table.rotation.y = rotY;
+
+    const candles = cloneScene(candleSrc);
+    candles.position.set(-0.42, 0.92, -0.15);
+    candles.rotation.y = 0.4;
+    candles.scale.setScalar(0.9);
+    table.add(candles);
+
+    const coins = cloneScene(coinStackSrc);
+    coins.position.set(0.42, 0.92, 0.14);
+    coins.rotation.y = -0.35;
+    coins.scale.setScalar(0.85);
+    table.add(coins);
+
+    const lockbox = cloneScene(chestSrc);
+    lockbox.position.set(0.05, 0.92, -0.18);
+    lockbox.rotation.y = 0.22;
+    lockbox.scale.setScalar(0.24);
+    table.add(lockbox);
+
     group.add(table);
     const halfX = Math.abs(Math.sin(rotY)) > 0.5 ? 1.15 : 0.75;
     const halfZ = Math.abs(Math.sin(rotY)) > 0.5 ? 0.75 : 1.15;
@@ -461,14 +477,19 @@ export async function buildDungeon(
     group.add(shelf);
     colliders.push({ position: { x, y: 1.1, z }, halfExtents: { x: 0.7, y: 1.1, z: 0.45 } });
   };
-  const kegAt = (x: number, z: number) => {
+  const kegAt = (x: number, z: number, rotY?: number) => {
     const keg = cloneScene(kegSrc);
     keg.name = "prop_keg";
     keg.position.set(x, 0, z);
-    keg.rotation.y = Math.random() * Math.PI * 2;
+    keg.rotation.y = rotY ?? Math.random() * Math.PI * 2;
     group.add(keg);
     colliders.push({ position: { x, y: 0.8, z }, halfExtents: { x: 0.65, y: 0.8, z: 0.65 } });
   };
+  const isClosedCorner = (tx: number, tz: number, dx: -1 | 1, dz: -1 | 1) =>
+    isVoid(plan, tx + dx, tz) &&
+    isVoid(plan, tx, tz + dz) &&
+    isVoid(plan, tx + dx, tz - dz) &&
+    isVoid(plan, tx - dx, tz + dz);
   const decorAt = (src: THREE.Object3D, x: number, z: number, rotY = 0, name = "prop_decor") => {
     const m = src instanceof THREE.Mesh ? cloneMesh(src) : cloneScene(src);
     m.name = name;
@@ -660,7 +681,15 @@ export async function buildDungeon(
       } else {
         // Expedition Camp on Floors 2, 3, 5
         barrelAt(c0.x, c0.z);
-        kegAt(c1.x, c1.z);
+        const kegCorners: Array<{ pos: { x: number; z: number }; tx: number; tz: number; dx: -1 | 1; dz: -1 | 1; rotY: number }> = [
+          { pos: c1, tx: room.x + room.w - 1, tz: room.z, dx: 1, dz: -1, rotY: Math.PI / 4 },
+          { pos: c3, tx: room.x + room.w - 1, tz: room.z + room.h - 1, dx: 1, dz: 1, rotY: (3 * Math.PI) / 4 },
+          { pos: c2, tx: room.x, tz: room.z + room.h - 1, dx: -1, dz: 1, rotY: (-3 * Math.PI) / 4 },
+        ];
+        const openKegCorner = kegCorners.find((c) => isClosedCorner(c.tx, c.tz, c.dx, c.dz));
+        if (openKegCorner) {
+          kegAt(openKegCorner.pos.x, openKegCorner.pos.z, openKegCorner.rotY);
+        }
         if (isVoid(plan, room.x + 1, room.z - 1)) {
           shelfAt(bounds.minX + 3.2, bounds.minZ + 0.9, 0);
         }
@@ -725,16 +754,30 @@ export async function buildDungeon(
       barrelAt(c0.x, c0.z);
       cratesAt(c1.x, c1.z);
       pillarAt(c2.x, c2.z, (3 * Math.PI) / 4);
-      decorAt(rubbleSrc, c3.x, c3.z, Math.random() * Math.PI * 2, "prop_rubble");
       if (room.w >= 4 && room.h >= 4) {
         tableAt(bounds.maxX - tableInset, bounds.maxZ - tableInset, 0);
         decorAt(chairSrc, bounds.maxX - tableInset - 1.1, bounds.maxZ - tableInset, Math.PI, "prop_chair");
+      } else {
+        const rubbleGroup = new THREE.Group();
+        rubbleGroup.name = "prop_rubble";
+        const rubbleMesh = cloneMesh(rubbleSrc);
+        rubbleMesh.position.set(-2.0, 0, 0);
+        rubbleGroup.add(rubbleMesh);
+        rubbleGroup.scale.setScalar(0.55);
+        rubbleGroup.rotation.y = Math.PI / 4;
+        const rx = bounds.maxX - 2.35;
+        const rz = bounds.maxZ - 2.35;
+        rubbleGroup.position.set(rx, 0, rz);
+        group.add(rubbleGroup);
+        colliders.push({ position: { x: rx, y: 0.95, z: rz }, halfExtents: { x: 0.95, y: 0.95, z: 0.85 } });
       }
     } else if (room.type === "treasure") {
       chestAt(c0.x, c0.z, true);
       tableAt(bounds.maxX - tableInset, bounds.minZ + tableInset, 0);
       decorAt(chairSrc, bounds.maxX - tableInset - 1.1, bounds.minZ + tableInset, Math.PI, "prop_chair");
-      kegAt(c2.x, c2.z);
+      if (isClosedCorner(room.x, room.z + room.h - 1, -1, 1)) {
+        kegAt(c2.x, c2.z, (-3 * Math.PI) / 4);
+      }
       barrelAt(c3.x, c3.z);
       decorAt(candleSrc, bounds.maxX - tableInset, bounds.minZ + tableInset + 1.1, 0, "prop_candles");
 

@@ -147,7 +147,7 @@ export class PlayerCombat {
     }
 
     // Regen (boosted while Shrine Blessing is active)
-    const mpRate = this.shrineBlessingT > 0 ? 4.2 : 2.2;
+    const mpRate = this.shrineBlessingT > 0 ? 1.35 : 0.55;
     this.mp = Math.min(this.maxMp, this.mp + dt * mpRate);
 
     for (let i = this.pending.length - 1; i >= 0; i--) {

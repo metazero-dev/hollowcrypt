@@ -70,7 +70,7 @@ export function createHud(container: HTMLElement): Hud {
   const banner = document.createElement("div");
   banner.style.cssText =
     "position:fixed;top:22px;left:50%;transform:translateX(-50%);padding:10px 26px;background:rgba(14,10,20,0.78);border:1px solid #6b5433;border-radius:8px;font-size:16px;letter-spacing:0.28em;text-transform:uppercase;color:#f0d9a8;text-shadow:0 2px 6px rgba(0,0,0,0.8);opacity:1;transition:opacity 0.4s ease;pointer-events:none;z-index:60;font-family:system-ui,-apple-system,sans-serif;white-space:nowrap;";
-  banner.textContent = "Floor 1 · The Hollowcrypt";
+  banner.textContent = "Floor 1 · Lanternhearth";
 
   const vignette = document.createElement("div");
   vignette.style.cssText =
@@ -93,7 +93,6 @@ export function createHud(container: HTMLElement): Hud {
     <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
         <span class="target-name" style="font-size:13px;font-weight:700;letter-spacing:0.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#f0d9a8;"></span>
-        <span class="target-tag" style="font-size:9px;font-weight:700;letter-spacing:0.08em;padding:1px 5px;border-radius:4px;background:rgba(255,210,74,0.16);color:#ffd24a;border:1px solid rgba(255,210,74,0.35);flex-shrink:0;">TAB</span>
       </div>
       <div style="height:11px;background:rgba(24,18,26,0.85);border:1px solid #5a3230;border-radius:4px;overflow:hidden;">
         <div class="target-hp-fill" style="height:100%;width:100%;background:linear-gradient(180deg,#ff6a4d 0%,#c93a22 65%,#8a1f12 100%);transition:width 0.12s ease;"></div>
@@ -114,7 +113,6 @@ export function createHud(container: HTMLElement): Hud {
 
   const targetIcon = targetFrame.querySelector<HTMLImageElement>(".target-icon")!;
   const targetName = targetFrame.querySelector<HTMLElement>(".target-name")!;
-  const targetTag = targetFrame.querySelector<HTMLElement>(".target-tag")!;
   const targetHpFill = targetFrame.querySelector<HTMLElement>(".target-hp-fill")!;
   const targetHpText = targetFrame.querySelector<HTMLElement>(".target-hp-text")!;
   const targetHint = targetFrame.querySelector<HTMLElement>(".target-hint")!;
@@ -168,9 +166,6 @@ export function createHud(container: HTMLElement): Hud {
       }
       targetName.textContent = target.name;
       targetName.style.color = target.boss ? "#ffcf7a" : "#f0d9a8";
-      targetTag.textContent = target.locked ? "LOCKED" : "TARGET";
-      targetTag.style.color = target.locked ? "#ffd24a" : "#b8b0a4";
-      targetTag.style.borderColor = target.locked ? "rgba(255,210,74,0.45)" : "rgba(184,176,164,0.28)";
       targetHint.textContent = target.locked ? "[TAB] Next · [ESC] Clear" : "[TAB] Lock";
       const pct = Math.max(0, Math.min(100, (target.hp / Math.max(1, target.maxHp)) * 100));
       targetHpFill.style.width = `${pct}%`;

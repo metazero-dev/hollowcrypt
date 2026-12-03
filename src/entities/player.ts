@@ -267,19 +267,37 @@ export class Player {
     const mv = this.controller.computedMovement();
     this.collider.setTranslation({ x: t.x + mv.x, y: t.y + mv.y, z: t.z + mv.z });
     this.world.step();
-    const t2 = this.collider.translation();
-    this.mesh.position.set(t2.x, t2.y - 0.75, t2.z);
+  }
+
+  private stepJumpArc(dt: number): void {
+    if (this.jumpY > 0 || this.jumpVy > 0) {
+      this.jumpY += this.jumpVy * dt;
+      this.jumpVy -= 21 * dt;
+      if (this.jumpY <= 0) {
+        this.jumpY = 0;
+        this.jumpVy = 0;
+      }
+    }
+    const t = this.collider.translation();
+    this.mesh.position.set(t.x, t.y - 0.75 + this.jumpY, t.z);
+    if (this.shadowDisc) {
+      this.shadowDisc.position.y = 0.02 - this.jumpY;
+      const s = Math.max(0.55, 1 - this.jumpY * 0.22);
+      this.shadowDisc.scale.setScalar(s);
+    }
   }
 
   update(dt: number, input: PlayerInput, cameraYaw: number, speedMult = 1): void {
     if (this.combatLock > 0) {
       this.combatLock -= dt;
+      this.stepJumpArc(dt);
       this.mixer.update(dt);
       return;
     }
     if (this.dodgeT > 0) {
       this.dodgeT -= dt;
       this.applyDodgeMove(dt);
+      this.stepJumpArc(dt);
       this.mixer.update(dt);
       return;
     }
@@ -320,23 +338,7 @@ export class Player {
 
     this.world.step();
 
-    // Vertical jump arc integration (gravity = 21 m/s^2)
-    if (this.jumpY > 0 || this.jumpVy > 0) {
-      this.jumpY += this.jumpVy * dt;
-      this.jumpVy -= 21 * dt;
-      if (this.jumpY <= 0) {
-        this.jumpY = 0;
-        this.jumpVy = 0;
-      }
-    }
-
-    const t = this.collider.translation();
-    this.mesh.position.set(t.x, t.y - 0.75 + this.jumpY, t.z);
-    if (this.shadowDisc) {
-      this.shadowDisc.position.y = 0.02 - this.jumpY;
-      const s = Math.max(0.55, 1 - this.jumpY * 0.22);
-      this.shadowDisc.scale.setScalar(s);
-    }
+    this.stepJumpArc(dt);
 
     // Animation state machine.
     if (this.jumpY > 0.05) {

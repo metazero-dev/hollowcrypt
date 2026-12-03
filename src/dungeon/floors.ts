@@ -96,7 +96,7 @@ export const FLOORS: Record<FloorId, FloorTheme> = {
     id: 4,
     name: "Deepwatch & Abyssal Ossuary",
     zoneBanner: "Floor 4 - Deepwatch · Abyssal Ossuary",
-    lore: "The deepest human outpost inside the Hollowcrypt, overlooking the demonic vanguard.",
+    lore: "The deepest human outpost beneath Lanternhearth, overlooking the demonic vanguard.",
     seed: 8484,
     fog: { color: 0x130d24, density: 0.025 },
     sky: 0x0e091c,
