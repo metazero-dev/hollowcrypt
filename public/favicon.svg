@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="54%" r="42%">
+      <stop offset="0%" stop-color="#fff3c4" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#ffb84d" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#ff6b1a" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe7a3" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#ff6b1a" stop-opacity="0.25" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded obsidian badge + warm gold bevel -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#12101c" stroke="#d4a24c" stroke-width="3" />
+
+  <!-- Subtle radial lantern glow -->
+  <circle cx="32" cy="35" r="22" fill="url(#glow)" />
+
+  <!-- Handle ring -->
+  <circle cx="32" cy="11" r="4.5" fill="none" stroke="#d4a24c" stroke-width="2.5" />
+
+  <!-- Top iron cap -->
+  <path d="M22 18 L42 18 L37 13.5 L27 13.5 Z" fill="#2a2f3d" stroke="#8f9bb3" stroke-width="1.5" stroke-linejoin="round" />
+  <rect x="19" y="18" width="26" height="3.5" rx="1.5" fill="#2a2f3d" stroke="#d4a24c" stroke-width="1.4" />
+
+  <!-- Lantern glass chamber -->
+  <path d="M22 21.5 L42 21.5 L40 46.5 L24 46.5 Z" fill="url(#glass)" stroke="#8f9bb3" stroke-width="1.6" stroke-linejoin="round" />
+
+  <!-- Side iron cage bars -->
+  <line x1="25" y1="21.5" x2="26.5" y2="46.5" stroke="#2a2f3d" stroke-width="2.2" />
+  <line x1="39" y1="21.5" x2="37.5" y2="46.5" stroke="#2a2f3d" stroke-width="2.2" />
+
+  <!-- Glowing flame -->
+  <path d="M32 24.5 C36.5 30 38.5 35.5 36.2 40.5 C34.8 43.2 29.2 43.2 27.8 40.5 C25.5 35.5 27.5 30 32 24.5 Z" fill="#ff6b1a" />
+  <path d="M32 27.5 C35 31.8 36 35.8 34.6 39.2 C33.7 41.2 30.3 41.2 29.4 39.2 C28 35.8 29 31.8 32 27.5 Z" fill="#ffb84d" />
+  <path d="M32 32 C33.8 34.5 34.2 37.2 33.2 39.2 C32.6 40.2 31.4 40.2 30.8 39.2 C29.8 37.2 30.2 34.5 32 32 Z" fill="#fff3c4" />
+
+  <!-- Base plate -->
+  <rect x="20" y="46.5" width="24" height="4" rx="1.5" fill="#2a2f3d" stroke="#d4a24c" stroke-width="1.4" />
+  <path d="M23 50.5 L41 50.5 L43 54 L21 54 Z" fill="#2a2f3d" stroke="#8f9bb3" stroke-width="1.5" stroke-linejoin="round" />
+</svg>

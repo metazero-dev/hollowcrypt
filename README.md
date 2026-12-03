@@ -2,7 +2,7 @@
 
 A single-player 3D stylized fantasy dungeon crawler built with Three.js, Rapier3D, TypeScript, and Vite.
 
-**Play online:** https://metazero-dev.github.io/hollowcrypt/
+**Play online:** https://metazero-dev.github.io/unsurveyed/
 
 ## Features
 
