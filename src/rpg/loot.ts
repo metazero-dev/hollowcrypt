@@ -256,7 +256,7 @@ export function rollGear(rng: () => number, luck = 0): LootItem {
 }
 
 export function rollPotion(rng: () => number): LootItem {
-  const hp = rng() < 0.7;
+  const hp = rng() < 0.45;
   return {
     id: nextId(),
     kind: hp ? "potion_hp" : "potion_mp",
@@ -278,18 +278,18 @@ export function rollLootDrop(rng: () => number, source: "enemy" | "barrel" | "cr
   const drops: LootItem[] = [];
   if (source === "enemy") {
     drops.push(rollGold(rng, 0.6));
-    if (rng() < 0.2) drops.push(rollPotion(rng));
+    if (rng() < 0.11) drops.push(rollPotion(rng));
     if (rng() < 0.14) drops.push(rollGear(rng, 0.1));
   } else if (source === "barrel" || source === "crate") {
     const r = rng();
-    if (r < 0.55) drops.push(rollGold(rng, 1));
+    if (r < 0.68) drops.push(rollGold(rng, 1));
     else if (r < 0.8) drops.push(rollPotion(rng));
     else drops.push(rollGear(rng));
     if (rng() < 0.25) drops.push(rollGold(rng, 0.6));
   } else {
     // chest - the rewarding one
     drops.push(rollGold(rng, 2.2));
-    drops.push(rollPotion(rng));
+    if (rng() < 0.5) drops.push(rollPotion(rng));
     const gearCount = rng() < 0.4 ? 2 : 1;
     for (let i = 0; i < gearCount; i++) drops.push(rollGear(rng, 0.35));
   }

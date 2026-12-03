@@ -751,7 +751,7 @@ async function boot(): Promise<void> {
   function scaledArchetype(kind: EnemyKind, theme: FloorTheme, elite = false) {
     const base = ENEMY_ARCHETYPES[kind];
     const multHp = theme.hpMult * 1.55 * (elite ? 3.2 : 1.0);
-    const multDmg = theme.dmgMult * 2.15 * (elite ? 1.45 : 1.0);
+    const multDmg = theme.dmgMult * 2.7 * (elite ? 1.45 : 1.0);
     return {
       ...base,
       label: elite ? `Guardian - ${base.label}` : base.label,

@@ -753,33 +753,39 @@ export async function buildDungeon(
     } else if (room.type === "combat") {
       barrelAt(c0.x, c0.z);
       cratesAt(c1.x, c1.z);
-      pillarAt(c2.x, c2.z, (3 * Math.PI) / 4);
-      if (room.w >= 4 && room.h >= 4) {
-        tableAt(bounds.maxX - tableInset, bounds.maxZ - tableInset, 0);
-        decorAt(chairSrc, bounds.maxX - tableInset - 1.1, bounds.maxZ - tableInset, Math.PI, "prop_chair");
-      } else {
-        const rubbleGroup = new THREE.Group();
-        rubbleGroup.name = "prop_rubble";
-        const rubbleMesh = cloneMesh(rubbleSrc);
-        rubbleMesh.position.set(-2.0, 0, 0);
-        rubbleGroup.add(rubbleMesh);
-        rubbleGroup.scale.setScalar(0.55);
-        rubbleGroup.rotation.y = Math.PI / 4;
-        const rx = bounds.maxX - 2.35;
-        const rz = bounds.maxZ - 2.35;
-        rubbleGroup.position.set(rx, 0, rz);
-        group.add(rubbleGroup);
-        colliders.push({ position: { x: rx, y: 0.95, z: rz }, halfExtents: { x: 0.95, y: 0.95, z: 0.85 } });
+      if (isClosedCorner(room.x, room.z + room.h - 1, -1, 1)) {
+        pillarAt(c2.x, c2.z, (3 * Math.PI) / 4);
+      }
+      if (isClosedCorner(room.x + room.w - 1, room.z + room.h - 1, 1, 1)) {
+        if (room.w >= 4 && room.h >= 4) {
+          tableAt(bounds.maxX - tableInset, bounds.maxZ - tableInset, 0);
+          decorAt(chairSrc, bounds.maxX - tableInset - 1.1, bounds.maxZ - tableInset, Math.PI, "prop_chair");
+        } else {
+          const rubbleGroup = new THREE.Group();
+          rubbleGroup.name = "prop_rubble";
+          const rubbleMesh = cloneMesh(rubbleSrc);
+          rubbleMesh.position.set(-2.0, 0, 0);
+          rubbleGroup.add(rubbleMesh);
+          rubbleGroup.scale.setScalar(0.52);
+          rubbleGroup.rotation.y = Math.PI / 4;
+          const rx = bounds.maxX - 2.15;
+          const rz = bounds.maxZ - 2.15;
+          rubbleGroup.position.set(rx, 0.08, rz);
+          group.add(rubbleGroup);
+          colliders.push({ position: { x: rx, y: 0.95, z: rz }, halfExtents: { x: 0.9, y: 0.95, z: 0.8 } });
+        }
       }
     } else if (room.type === "treasure") {
       chestAt(c0.x, c0.z, true);
-      tableAt(bounds.maxX - tableInset, bounds.minZ + tableInset, 0);
-      decorAt(chairSrc, bounds.maxX - tableInset - 1.1, bounds.minZ + tableInset, Math.PI, "prop_chair");
+      if (isClosedCorner(room.x + room.w - 1, room.z, 1, -1)) {
+        tableAt(bounds.maxX - tableInset, bounds.minZ + tableInset, 0);
+        decorAt(chairSrc, bounds.maxX - tableInset - 1.1, bounds.minZ + tableInset, Math.PI, "prop_chair");
+        decorAt(candleSrc, bounds.maxX - tableInset, bounds.minZ + tableInset + 1.1, 0, "prop_candles");
+      }
       if (isClosedCorner(room.x, room.z + room.h - 1, -1, 1)) {
         kegAt(c2.x, c2.z, (-3 * Math.PI) / 4);
       }
       barrelAt(c3.x, c3.z);
-      decorAt(candleSrc, bounds.maxX - tableInset, bounds.minZ + tableInset + 1.1, 0, "prop_candles");
 
       // Ancient Lantern Shrine in the center of treasure rooms (+25% Damage & Heal Blessing)
       const shrineGroup = new THREE.Group();

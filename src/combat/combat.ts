@@ -216,15 +216,37 @@ export class PlayerCombat {
   gainXp(amount: number): { leveled: boolean; newLevel: number } {
     const { leveled, newLevel } = gainXp(this.progression, amount);
     if (leveled) {
-      // Small stat growth on level up
-      this.stats.str += 2;
-      this.stats.int += 1;
-      this.stats.dex += 1;
-      this.stats.vit += 2;
-      this.baseMaxHp += 12;
-      this.hp = Math.min(this.maxHp, this.hp + 30);
-      this.baseMaxMp += 6;
-      this.mp = Math.min(this.maxMp, this.mp + 18);
+      if (this.primaryStat === "int") {
+        // Glass-cannon caster: high INT & MP growth, low VIT/HP growth
+        this.stats.str += 1;
+        this.stats.int += 2;
+        this.stats.dex += 1;
+        this.stats.vit += newLevel % 2 === 0 ? 1 : 0;
+        this.baseMaxHp += 6;
+        this.hp = Math.min(this.maxHp, this.hp + 20);
+        this.baseMaxMp += 8;
+        this.mp = Math.min(this.maxMp, this.mp + 22);
+      } else if (this.primaryStat === "dex") {
+        // Glass-cannon ranger: high DEX growth, low VIT/HP growth
+        this.stats.str += 1;
+        this.stats.int += 1;
+        this.stats.dex += 2;
+        this.stats.vit += newLevel % 2 === 0 ? 1 : 0;
+        this.baseMaxHp += 7;
+        this.hp = Math.min(this.maxHp, this.hp + 22);
+        this.baseMaxMp += 6;
+        this.mp = Math.min(this.maxMp, this.mp + 18);
+      } else {
+        // Frontline melee (Knight / Barbarian): durable STR + VIT growth
+        this.stats.str += 2;
+        this.stats.int += 1;
+        this.stats.dex += 1;
+        this.stats.vit += 2;
+        this.baseMaxHp += 12;
+        this.hp = Math.min(this.maxHp, this.hp + 30);
+        this.baseMaxMp += 6;
+        this.mp = Math.min(this.maxMp, this.mp + 18);
+      }
     }
     return { leveled, newLevel };
   }
