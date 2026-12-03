@@ -53,7 +53,7 @@ export const BOSS_ARCHETYPES: Record<BossVariant, BossArchetype> = {
     variant: "sovereign",
     url: "assets/quaternius/monsters/Big/glTF/Demon.gltf",
     label: "Malakor - The Hollow Sovereign",
-    height: 3.45,
+    height: 4.15,
     flying: false,
     hp: 11600,
     damage: 162,
@@ -115,6 +115,19 @@ export class Boss {
   hoverHeight = 1.9;
   private summonedPhase2 = false;
   private summonedPhase3 = false;
+  private ownedGeos: THREE.BufferGeometry[] = [];
+  private auraGroup: THREE.Group | null = null;
+  private auraOuterRing: THREE.Mesh | null = null;
+  private auraInnerRing: THREE.Mesh | null = null;
+  private auraLight: THREE.PointLight | null = null;
+  private auraWisps: Array<{
+    mesh: THREE.Mesh;
+    angle: number;
+    radius: number;
+    speed: number;
+    riseSpeed: number;
+    phase: number;
+  }> = [];
 
   private constructor(
     archetype: BossArchetype,
@@ -173,9 +186,62 @@ export class Boss {
     holder.name = variant === "sovereign" ? "boss_sovereign" : "boss_wyrm";
     holder.position.set(spawn.x, arch.flying ? 1.85 : 0, spawn.z);
     // Boss aura light so Malakor / Ignis looks imposing in the arena
-    const aura = new THREE.PointLight(variant === "sovereign" ? 0xff2a1a : 0xff7b2e, 20, 12, 1.7);
-    aura.position.set(0, arch.height * 0.6, 0);
-    holder.add(aura);
+    const auraLight = new THREE.PointLight(
+      variant === "sovereign" ? 0xa8143c : 0xff7b2e,
+      variant === "sovereign" ? 26 : 20,
+      variant === "sovereign" ? 15 : 12,
+      1.6
+    );
+    auraLight.position.set(0, arch.height * 0.55, 0);
+    holder.add(auraLight);
+
+    const ownedGeos: THREE.BufferGeometry[] = [];
+    let auraGroup: THREE.Group | null = null;
+    let auraOuterRing: THREE.Mesh | null = null;
+    let auraInnerRing: THREE.Mesh | null = null;
+    const auraWisps: Boss["auraWisps"] = [];
+
+    if (variant === "sovereign") {
+      auraGroup = new THREE.Group();
+      auraGroup.name = "boss_dark_aura";
+      holder.add(auraGroup);
+
+      // No ground ring: aura is just the orbiting wisps + pulsing light
+
+      const wispGeo = new THREE.OctahedronGeometry(0.17, 0);
+      const darkWispMat = new THREE.MeshBasicMaterial({
+        color: 0x2b0842,
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false,
+      });
+      const crimsonWispMat = new THREE.MeshBasicMaterial({
+        color: 0xd91c4e,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      ownedGeos.push(wispGeo);
+
+      for (let i = 0; i < 14; i++) {
+        const wisp = new THREE.Mesh(wispGeo, i % 2 === 0 ? darkWispMat : crimsonWispMat);
+        const angle = (i / 14) * Math.PI * 2;
+        const radius = 1.35 + (i % 3) * 0.48;
+        const phase = (i * 0.17) % 1;
+        wisp.position.set(Math.cos(angle) * radius, 0.25 + phase * (arch.height * 0.85), Math.sin(angle) * radius);
+        auraGroup.add(wisp);
+        auraWisps.push({
+          mesh: wisp,
+          angle,
+          radius,
+          speed: (i % 2 === 0 ? 1 : -1) * (1.2 + (i % 4) * 0.28),
+          riseSpeed: 0.38 + (i % 3) * 0.14,
+          phase,
+        });
+      }
+    }
+
     scene.add(holder);
 
     const mixer = new THREE.AnimationMixer(holder);
@@ -209,6 +275,12 @@ export class Boss {
     const boss = new Boss(arch, holder, mixer, actions, hpBar, hpFill, hpText);
     boss.materials = materials;
     boss.idlePhase = Math.random() * Math.PI * 2;
+    boss.ownedGeos = ownedGeos;
+    boss.auraGroup = auraGroup;
+    boss.auraOuterRing = auraOuterRing;
+    boss.auraInnerRing = auraInnerRing;
+    boss.auraLight = auraLight;
+    boss.auraWisps = auraWisps;
 
     const idle = actions[arch.idleClip];
     if (idle) { idle.play(); idle.fadeIn(0.15); }
@@ -288,6 +360,32 @@ export class Boss {
     if (this.hitFlashT > 0) {
       this.hitFlashT -= dt;
       if (this.hitFlashT <= 0) this.restoreMaterial();
+    }
+
+    // Animate Sovereign dark aura (rings, orbiting shadow/ember wisps, pulsing crimson light)
+    if (this.auraGroup) {
+      if (!this.alive) {
+        this.auraGroup.visible = false;
+        if (this.auraLight) this.auraLight.intensity = Math.max(0, this.auraLight.intensity - dt * 28);
+      } else {
+        if (this.auraOuterRing) this.auraOuterRing.rotation.z += dt * 0.65;
+        if (this.auraInnerRing) this.auraInnerRing.rotation.z -= dt * 1.15;
+        if (this.auraLight) {
+          this.auraLight.intensity = 24 + Math.sin(performance.now() * 0.0034 + this.idlePhase) * 6;
+        }
+        for (const w of this.auraWisps) {
+          w.angle += w.speed * dt;
+          w.phase = (w.phase + w.riseSpeed * dt) % 1;
+          w.mesh.position.set(
+            Math.cos(w.angle) * w.radius,
+            0.2 + w.phase * (this.archetype.height * 0.9),
+            Math.sin(w.angle) * w.radius
+          );
+          const s = Math.max(0.05, Math.sin(w.phase * Math.PI) * 1.15);
+          w.mesh.scale.setScalar(s);
+          w.mesh.rotation.y += dt * 2.4;
+        }
+      }
     }
 
     // Push boss out of walls/pillars only (skip the giant floor collider at y < 0.5).
@@ -457,7 +555,9 @@ export class Boss {
     this.mesh.removeFromParent();
     this.mixer.stopAllAction();
     this.mixer.uncacheRoot(this.mesh);
-    // Geometry is shared with the cached GLTF - only dispose the cloned materials.
+    for (const g of this.ownedGeos) g.dispose();
+    this.ownedGeos = [];
+    // Geometry is shared with the cached GLTF - only dispose the cloned/aura materials.
     this.mesh.traverse((node) => {
       const mesh = node as THREE.Mesh;
       if (mesh.isMesh) {
