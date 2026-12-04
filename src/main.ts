@@ -43,7 +43,7 @@ import { getClass, type ClassDef, type ClassId, type ClassSkillDef, type SkillSl
 import { getFloor, GUARDIAN_KIND, MAX_FLOOR, type FloorTheme, type FloorId } from "./dungeon/floors";
 import { createPortal, type Portal } from "./dungeon/portal";
 import { BgmEngine, type BgmTrack } from "./audio/bgm";
-import { createTitleScreen, type TitleScreen } from "./ui/title";
+import { createTitleScreen, type GraphicsQuality, type TitleScreen } from "./ui/title";
 import { saveRun, loadRun, hasSavedRun, clearSavedRun } from "./rpg/save";
 import {
   createFloorProgression,
@@ -226,14 +226,22 @@ async function boot(): Promise<void> {
     "position:fixed;inset:0;background:#08060e;opacity:0;pointer-events:none;transition:opacity 0.35s ease;z-index:75;";
   root.appendChild(fadeOverlay);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  const GFX_STORAGE_KEY = "unsurveyed_gfx_v1";
+  let savedQuality: GraphicsQuality | null = null;
+  try {
+    const raw = localStorage.getItem(GFX_STORAGE_KEY);
+    if (raw === "low" || raw === "medium" || raw === "high") savedQuality = raw;
+  } catch {
+    // ignore storage failures
+  }
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: savedQuality !== "low",
+    powerPreference: "high-performance",
+  });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.28;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   root.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -247,8 +255,6 @@ async function boot(): Promise<void> {
 
   const dir = new THREE.DirectionalLight(0xb7c6f5, 1.55);
   dir.position.set(8, 16, 10);
-  dir.castShadow = true;
-  dir.shadow.mapSize.set(2048, 2048);
   dir.shadow.camera.left = -18;
   dir.shadow.camera.right = 18;
   dir.shadow.camera.top = 18;
@@ -259,6 +265,64 @@ async function boot(): Promise<void> {
   dir.shadow.normalBias = 0.03;
   scene.add(dir);
   scene.add(dir.target);
+
+  if (!savedQuality) {
+    try {
+      const gl = renderer.getContext();
+      const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+      const gpuName = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) ?? "") : "";
+      savedQuality = /intel|uhd|hd graphics|swiftshader|llvmpipe|mesa/i.test(gpuName) ? "low" : "medium";
+    } catch {
+      savedQuality = "medium";
+    }
+  }
+
+  let graphicsQuality: GraphicsQuality = savedQuality;
+  let maxTorchLights = 6;
+  let enemyCullDist = 36;
+
+  function applyGraphicsQuality(q: GraphicsQuality): void {
+    graphicsQuality = q;
+    let dpr = 1;
+    let shadowSize = 1024;
+    if (q === "low") {
+      dpr = 1;
+      renderer.shadowMap.enabled = false;
+      dir.castShadow = false;
+      maxTorchLights = 4;
+      enemyCullDist = 30;
+    } else if (q === "medium") {
+      dpr = Math.min(window.devicePixelRatio, 1.25);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      dir.castShadow = true;
+      shadowSize = 1024;
+      maxTorchLights = 6;
+      enemyCullDist = 36;
+    } else {
+      dpr = Math.min(window.devicePixelRatio, 1.75);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      dir.castShadow = true;
+      shadowSize = 2048;
+      maxTorchLights = 8;
+      enemyCullDist = 44;
+    }
+    if (dir.shadow.mapSize.x !== shadowSize) {
+      dir.shadow.mapSize.set(shadowSize, shadowSize);
+      dir.shadow.map?.dispose();
+      dir.shadow.map = null;
+    }
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    try {
+      localStorage.setItem(GFX_STORAGE_KEY, q);
+    } catch {
+      // ignore storage failures
+    }
+  }
+
+  applyGraphicsQuality(graphicsQuality);
 
   const world = new RAPIER.World(new RAPIER.Vector3(0, 0, 0));
   const followCamera = new FollowCamera(window.innerWidth / window.innerHeight);
@@ -627,6 +691,13 @@ async function boot(): Promise<void> {
     onSave: () => persistCurrentRun(),
     onResume: () => togglePause(false),
     onQuitToTitle: () => quitToTitle(),
+    initialQuality: graphicsQuality,
+    onCycleQuality: () => {
+      const order: GraphicsQuality[] = ["low", "medium", "high"];
+      const next = order[(order.indexOf(graphicsQuality) + 1) % order.length];
+      applyGraphicsQuality(next);
+      return next;
+    },
   });
 
   function panelData() {
@@ -2961,10 +3032,17 @@ async function boot(): Promise<void> {
       bossCtx.playerPos.copy(_playerPosVec);
       let activeTelegraph: { x: number; z: number; radius: number } | null = null;
 
+      const cullSq = enemyCullDist * enemyCullDist;
       for (const e of floorState.enemies) {
-        if (!modalPaused) e.update(dt, enemyCtx, floorState.dungeon.colliders);
+        const dx = e.pos.x - _playerPosVec.x;
+        const dz = e.pos.z - _playerPosVec.z;
+        const near = dx * dx + dz * dz < cullSq;
+        e.mesh.visible = near;
+        if (near || !e.alive) {
+          if (!modalPaused) e.update(dt, enemyCtx, floorState.dungeon.colliders);
+        }
         e.updateHpBar(followCamera.camera);
-        if (e.alive && e.state === "windup" && e.archetype.heavy) {
+        if (near && e.alive && e.state === "windup" && e.archetype.heavy) {
           activeTelegraph = {
             x: e.pos.x,
             z: e.pos.z,
@@ -3083,7 +3161,13 @@ async function boot(): Promise<void> {
         skyfalls.update(dt);
       }
       floats.update(rawDt, followCamera.camera);
-      updateTorchFlicker(floorState.dungeon.torches, tSec);
+      updateTorchFlicker(
+        floorState.dungeon.torches,
+        tSec,
+        _playerPosVec,
+        floorState.dungeon.torchLightPool,
+        maxTorchLights
+      );
       floorState.portal.update(tSec);
       floorState.returnPortal?.update(tSec);
 

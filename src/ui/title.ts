@@ -10,12 +10,16 @@ export interface RunStats {
   timeSec: number;
 }
 
+export type GraphicsQuality = "low" | "medium" | "high";
+
 export interface TitleActions {
   onStart: (classId: ClassId) => void;
   onContinue?: () => void;
   onSave?: () => boolean;
   onResume: () => void;
   onQuitToTitle: () => void;
+  initialQuality?: GraphicsQuality;
+  onCycleQuality?: () => GraphicsQuality;
 }
 
 const BASE_CSS = `
@@ -145,11 +149,18 @@ export function createTitleScreen(parent: HTMLElement, actions: TitleActions): T
   const foot = document.createElement("div");
   foot.className = "hc-foot";
   foot.textContent = "Click a class to begin · Five floors await";
+  const formatQuality = (q: GraphicsQuality) => `Graphics: ${q.charAt(0).toUpperCase()}${q.slice(1)}`;
+  const initialQ: GraphicsQuality = actions.initialQuality ?? "medium";
+  const titleGfxBtn = document.createElement("button");
+  titleGfxBtn.className = "hc-btn";
+  titleGfxBtn.style.cssText = "margin-top:10px;font-size:11px;padding:6px 14px;";
+  titleGfxBtn.textContent = formatQuality(initialQ);
   inner.appendChild(h1);
   inner.appendChild(chapter);
   inner.appendChild(continueBtn);
   inner.appendChild(grid);
   inner.appendChild(foot);
+  inner.appendChild(titleGfxBtn);
   root.appendChild(inner);
 
   // ---- Pause ----
@@ -162,10 +173,22 @@ export function createTitleScreen(parent: HTMLElement, actions: TitleActions): T
     <div style="display:flex;flex-direction:column;gap:10px;min-width:220px;">
       <button class="hc-btn" data-act="resume">Resume</button>
       <button class="hc-btn" data-act="save">Save Run</button>
+      <button class="hc-btn" data-act="gfx">${formatQuality(initialQ)}</button>
       <button class="hc-btn" data-act="quit">Character Select</button>
     </div>
   `;
   const saveMsgEl = pause.querySelector<HTMLElement>(".hc-save-msg")!;
+  const pauseGfxBtn = pause.querySelector<HTMLElement>('[data-act="gfx"]')!;
+  const handleCycleQuality = () => {
+    const next = actions.onCycleQuality?.();
+    if (next) {
+      const label = formatQuality(next);
+      titleGfxBtn.textContent = label;
+      pauseGfxBtn.textContent = label;
+    }
+  };
+  titleGfxBtn.addEventListener("click", handleCycleQuality);
+  pauseGfxBtn.addEventListener("click", handleCycleQuality);
   pause.querySelector('[data-act="resume"]')!.addEventListener("click", () => actions.onResume());
   pause.querySelector('[data-act="save"]')!.addEventListener("click", () => {
     const ok = actions.onSave?.() ?? false;

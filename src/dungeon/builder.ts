@@ -22,7 +22,10 @@ export interface PropRef {
 }
 
 export interface TorchRef {
-  light: THREE.PointLight;
+  pos: THREE.Vector3;
+  color: number;
+  distance: number;
+  decay: number;
   flameCore: THREE.Mesh;
   flameOuter: THREE.Mesh;
   baseIntensity: number;
@@ -33,6 +36,7 @@ export interface BuiltDungeon {
   group: THREE.Group;
   colliders: ColliderBox[];
   torches: TorchRef[];
+  torchLightPool: THREE.PointLight[];
   spawnPos: THREE.Vector3;
   stairsPos: THREE.Vector3;
   rooms: RoomDef[];
@@ -86,18 +90,70 @@ function isVoid(plan: DungeonPlan, tx: number, tz: number): boolean {
   return tx < 0 || tz < 0 || tx >= plan.gridW || tz >= plan.gridH || !plan.walkable[tz][tx];
 }
 
-export function updateTorchFlicker(torches: TorchRef[], time: number): void {
+const _torchCandidates: Array<{ torch: TorchRef; dSq: number; flicker: number }> = [];
+
+function computeFlameFlicker(phase: number, time: number): { f: number; stretch: number } {
+  const n =
+    Math.sin(time * 6.7 + phase) * 0.5 +
+    Math.sin(time * 14.3 + phase * 1.7) * 0.3 +
+    Math.sin(time * 2.4 + phase * 0.6) * 0.2;
+  const f = 0.84 + 0.16 * (n * 0.5 + 0.5);
+  const stretch = 0.88 + 0.24 * (n * 0.5 + 0.5);
+  return { f, stretch };
+}
+
+export function updateTorchFlicker(
+  torches: TorchRef[],
+  time: number,
+  focusPos?: THREE.Vector3,
+  lightPool?: THREE.PointLight[],
+  maxLights?: number
+): void {
+  const flameCullSq = 42 * 42;
+  _torchCandidates.length = 0;
+
   for (const t of torches) {
-    const n =
-      Math.sin(time * 6.7 + t.phase) * 0.5 +
-      Math.sin(time * 14.3 + t.phase * 1.7) * 0.3 +
-      Math.sin(time * 2.4 + t.phase * 0.6) * 0.2;
-    const f = 0.84 + 0.16 * (n * 0.5 + 0.5);
-    t.light.intensity = t.baseIntensity * f;
-    const stretch = 0.88 + 0.24 * (n * 0.5 + 0.5);
-    t.flameCore.scale.set(0.95, stretch, 0.95);
-    t.flameOuter.scale.set(0.92 + 0.12 * f, stretch * 1.06, 0.92 + 0.12 * f);
-    t.flameOuter.rotation.y = time * 1.8 + t.phase;
+    let dSq = 0;
+    if (focusPos) {
+      const dx = t.pos.x - focusPos.x;
+      const dz = t.pos.z - focusPos.z;
+      dSq = dx * dx + dz * dz;
+    }
+    const nearFlame = !focusPos || dSq < flameCullSq;
+    t.flameCore.visible = nearFlame;
+    t.flameOuter.visible = nearFlame;
+
+    let f = 1;
+    if (nearFlame) {
+      const fl = computeFlameFlicker(t.phase, time);
+      f = fl.f;
+      t.flameCore.scale.set(0.95, fl.stretch, 0.95);
+      t.flameOuter.scale.set(0.92 + 0.12 * f, fl.stretch * 1.06, 0.92 + 0.12 * f);
+      t.flameOuter.rotation.y = time * 1.8 + t.phase;
+    }
+
+    if (lightPool && lightPool.length > 0) {
+      _torchCandidates.push({ torch: t, dSq, flicker: f });
+    }
+  }
+
+  if (lightPool && lightPool.length > 0) {
+    if (focusPos && _torchCandidates.length > 1) {
+      _torchCandidates.sort((a, b) => a.dSq - b.dSq);
+    }
+    const limit = Math.min(maxLights ?? lightPool.length, lightPool.length, _torchCandidates.length);
+    for (let i = 0; i < limit; i++) {
+      const c = _torchCandidates[i];
+      const light = lightPool[i];
+      light.position.copy(c.torch.pos);
+      light.color.setHex(c.torch.color);
+      light.distance = c.torch.distance;
+      light.decay = c.torch.decay;
+      light.intensity = c.torch.baseIntensity * c.flicker;
+    }
+    for (let i = limit; i < lightPool.length; i++) {
+      lightPool[i].intensity = 0;
+    }
   }
 }
 
@@ -354,12 +410,11 @@ export async function buildDungeon(
     flameOuter.position.copy(flameCore.position);
     group.add(flameCore, flameOuter);
 
-    const light = new THREE.PointLight(torchColor, intensity, torchDistance, 1.7);
-    light.position.set(x + fx * 0.65, y + 0.55, z + fz * 0.65);
-    group.add(light);
-
     torches.push({
-      light,
+      pos: new THREE.Vector3(x + fx * 0.65, y + 0.55, z + fz * 0.65),
+      color: torchColor,
+      distance: torchDistance,
+      decay: 1.7,
       flameCore,
       flameOuter,
       baseIntensity: intensity,
@@ -535,11 +590,11 @@ export async function buildDungeon(
       outer.position.copy(core.position);
       outer.scale.setScalar(1.4);
       group.add(core, outer);
-      const light = new THREE.PointLight(torchColor, torchIntensity * lightPower, 15, 1.65);
-      light.position.set(bx, 2.15, bz);
-      group.add(light);
       torches.push({
-        light,
+        pos: new THREE.Vector3(bx, 2.15, bz),
+        color: torchColor,
+        distance: 15,
+        decay: 1.65,
         flameCore: core,
         flameOuter: outer,
         baseIntensity: torchIntensity * lightPower,
@@ -653,11 +708,11 @@ export async function buildDungeon(
         hearthOuter.position.set(hearthX, 0.93, hearthZ);
         hearthOuter.scale.set(2.7, 3.2, 2.7);
         group.add(hearthCore, hearthOuter);
-        const hearthLight = new THREE.PointLight(torchColor, torchIntensity * 1.4, 22, 1.5);
-        hearthLight.position.set(hearthX, 2.4, hearthZ);
-        group.add(hearthLight);
         torches.push({
-          light: hearthLight,
+          pos: new THREE.Vector3(hearthX, 2.4, hearthZ),
+          color: torchColor,
+          distance: 22,
+          decay: 1.5,
           flameCore: hearthCore,
           flameOuter: hearthOuter,
           baseIntensity: torchIntensity * 1.4,
@@ -886,6 +941,13 @@ export async function buildDungeon(
     }
   }
 
+  const torchLightPool: THREE.PointLight[] = [];
+  for (let i = 0; i < 8; i++) {
+    const poolLight = new THREE.PointLight(torchColor, 0, torchDistance, 1.7);
+    group.add(poolLight);
+    torchLightPool.push(poolLight);
+  }
+
   const spawn = tileToWorld(plan, plan.spawn.x, plan.spawn.z);
   const stairsPos = tileToWorld(plan, plan.stairs.x, plan.stairs.z);
 
@@ -893,6 +955,7 @@ export async function buildDungeon(
     group,
     colliders,
     torches,
+    torchLightPool,
     spawnPos: new THREE.Vector3(spawn.x, 0, spawn.z),
     stairsPos: new THREE.Vector3(stairsPos.x, 0, stairsPos.z),
     rooms: plan.rooms,
